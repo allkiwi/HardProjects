@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Mail, RefreshCw, Zap, CheckCircle, Clock, AlertCircle, Inbox } from "lucide-react";
 import { useListProjects } from "@workspace/api-client-react";
+import { useAuth } from "@clerk/react";
 
 interface EmailItem {
   id: number;
@@ -28,20 +29,26 @@ interface GmailStatus {
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-async function apiFetch(path: string, opts?: RequestInit) {
-  const res = await fetch(`${BASE}${path}`, {
-    credentials: "include",
-    ...opts,
-    headers: { "Content-Type": "application/json", ...(opts?.headers ?? {}) },
-  });
-  if (!res.ok) throw new Error(await res.text());
-  return res.json();
-}
-
 export default function GmailInbox() {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const { getToken } = useAuth();
   const [selectedProject, setSelectedProject] = useState<Record<number, string>>({});
+
+  const apiFetch = useCallback(async (path: string, opts?: RequestInit) => {
+    const token = await getToken();
+    const res = await fetch(`${BASE}${path}`, {
+      credentials: "include",
+      ...opts,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(opts?.headers ?? {}),
+      },
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }, [getToken]);
 
   const { data: status, isLoading: statusLoading } = useQuery<GmailStatus>({
     queryKey: ["gmail-status"],
