@@ -122,7 +122,7 @@ router.post("/gmail/sync", requireAuth, async (req: any, res) => {
 
   const listResp = await gmail.users.messages.list({
     userId: "me",
-    maxResults: 20,
+    maxResults: 40,
     q: "is:inbox",
   });
 
@@ -159,9 +159,7 @@ router.post("/gmail/sync", requireAuth, async (req: any, res) => {
     const parts = full.data.payload?.parts ?? [];
     const textPart =
       parts.find((p) => p.mimeType === "text/plain") ??
-      (full.data.payload?.mimeType === "text/plain"
-        ? full.data.payload
-        : null);
+      (full.data.payload?.mimeType === "text/plain" ? full.data.payload : null);
     if (textPart?.body?.data) {
       body = Buffer.from(textPart.body.data, "base64").toString("utf-8");
     }
@@ -192,19 +190,22 @@ router.get("/gmail/emails", requireAuth, async (req: any, res) => {
   res.json(emails);
 });
 
-router.post("/gmail/extract-tasks/:emailId", requireAuth, async (req: any, res) => {
-  const emailId = parseInt(req.params.emailId);
-  const { projectId } = req.body as { projectId?: number };
+router.post(
+  "/gmail/extract-tasks/:emailId",
+  requireAuth,
+  async (req: any, res) => {
+    const emailId = parseInt(req.params.emailId);
+    const { projectId } = req.body as { projectId?: number };
 
-  const email = await db.query.syncedEmails.findFirst({
-    where: and(
-      eq(syncedEmails.id, emailId),
-      eq(syncedEmails.clerkUserId, req.userId),
-    ),
-  });
-  if (!email) return res.status(404).json({ error: "Email not found" });
+    const email = await db.query.syncedEmails.findFirst({
+      where: and(
+        eq(syncedEmails.id, emailId),
+        eq(syncedEmails.clerkUserId, req.userId),
+      ),
+    });
+    if (!email) return res.status(404).json({ error: "Email not found" });
 
-  const prompt = `You are a project manager assistant. Analyze this email and extract any action items or tasks.
+    const prompt = `You are a project manager assistant. Analyze this email and extract any action items or tasks.
 
 Subject: ${email.subject}
 From: ${email.fromName} <${email.fromEmail}>
@@ -219,32 +220,33 @@ Return a JSON array of tasks. Each task should have:
 
 Return ONLY valid JSON, no markdown fences. Example: [{"title":"...","description":"...","priority":"medium","dueDate":null}]`;
 
-  const response = await anthropic.messages.create({
-    model: "claude-sonnet-4-5",
-    max_tokens: 1024,
-    messages: [{ role: "user", content: prompt }],
-  });
+    const response = await anthropic.messages.create({
+      model: "claude-sonnet-4-5",
+      max_tokens: 1024,
+      messages: [{ role: "user", content: prompt }],
+    });
 
-  const text =
-    response.content[0].type === "text" ? response.content[0].text : "[]";
+    const text =
+      response.content[0].type === "text" ? response.content[0].text : "[]";
 
-  let tasks: any[] = [];
-  try {
-    tasks = JSON.parse(text);
-  } catch {
-    tasks = [];
-  }
+    let tasks: any[] = [];
+    try {
+      tasks = JSON.parse(text);
+    } catch {
+      tasks = [];
+    }
 
-  await db
-    .update(syncedEmails)
-    .set({
-      extractedTasks: JSON.stringify(tasks),
-      aiProcessed: 1,
-      projectId: projectId ?? null,
-    })
-    .where(eq(syncedEmails.id, emailId));
+    await db
+      .update(syncedEmails)
+      .set({
+        extractedTasks: JSON.stringify(tasks),
+        aiProcessed: 1,
+        projectId: projectId ?? null,
+      })
+      .where(eq(syncedEmails.id, emailId));
 
-  res.json({ tasks, emailId });
-});
+    res.json({ tasks, emailId });
+  },
+);
 
 export { router as gmailRouter };
