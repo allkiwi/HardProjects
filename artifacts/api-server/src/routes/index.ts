@@ -6,6 +6,7 @@ import { tasksRouter } from "./tasks";
 import { risksRouter } from "./risks";
 import { correspondenceRouter } from "./correspondence";
 import { aiRouter } from "./ai";
+import { gmailRouter } from "./gmail";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use("/projects/:projectId/tasks", tasksRouter);
 router.use("/projects/:projectId/risks", risksRouter);
 router.use("/projects/:projectId/correspondence", correspondenceRouter);
 router.use("/projects", aiRouter);
+router.use(gmailRouter);
 
 export default router;

@@ -1,12 +1,24 @@
 import { useLocation, useRoute } from "wouter";
-import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader } from "@/components/ui/sidebar";
+import {
+  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
+  SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter,
+} from "@/components/ui/sidebar";
 import { Link } from "wouter";
-import { Briefcase, LayoutDashboard, CheckSquare, AlertTriangle, MessageSquare, Activity, Users, PlusCircle } from "lucide-react";
+import {
+  Briefcase, LayoutDashboard, CheckSquare, AlertTriangle,
+  MessageSquare, Activity, Users, PlusCircle, Mail, LogOut,
+} from "lucide-react";
+import { useClerk, useUser } from "@clerk/react";
+import { Button } from "@/components/ui/button";
+
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export function AppSidebar() {
   const [location] = useLocation();
   const [match, params] = useRoute("/projects/:id/*?");
   const projectId = match ? params?.id : null;
+  const { signOut } = useClerk();
+  const { user } = useUser();
 
   return (
     <Sidebar className="border-r border-border bg-sidebar text-sidebar-foreground">
@@ -16,7 +28,7 @@ export function AppSidebar() {
           Foresight
         </Link>
       </SidebarHeader>
-      
+
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Portfolio</SidebarGroupLabel>
@@ -35,6 +47,22 @@ export function AppSidebar() {
                   <Link href="/projects/new">
                     <PlusCircle className="w-4 h-4" />
                     <span>New Project</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Integrations</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === "/gmail"}>
+                  <Link href="/gmail">
+                    <Mail className="w-4 h-4" />
+                    <span>Gmail Inbox</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -100,6 +128,23 @@ export function AppSidebar() {
           </SidebarGroup>
         )}
       </SidebarContent>
+
+      <SidebarFooter className="border-t border-sidebar-border p-3">
+        <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-medium truncate">{user?.primaryEmailAddress?.emailAddress}</p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={() => signOut({ redirectUrl: basePath || "/" })}
+            title="Sign out"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </Button>
+        </div>
+      </SidebarFooter>
     </Sidebar>
   );
 }
